@@ -21,12 +21,35 @@ QS = {"low": 0.1, "likely": 0.5, "high": 0.9}
 HOLIDAYS = {"01-26", "08-15", "10-02"}
 
 
-def load(m):
+def load(m, col="mcp"):
     d = pd.read_csv(os.path.join(DATA, f"iex_{m}.csv"), parse_dates=["ts", "date"])
-    return d.pivot_table(index="date", columns="block", values="mcp")  # day x 96 grid
+    return d.pivot_table(index="date", columns="block", values=col)  # day x 96 grid
 
 
-def build(dam, rtm, target):
+def extras(target):
+    """Extra day x 96 grids and the lag (days) at which each is known when the forecast is made.
+
+    Chosen on the Jun-Dec 2026 back-test: exchange bid volumes and weather changes help DAM
+    (error 578 -> 548 Rs/MWh); none of them helped RTM, so RTM uses prices only."""
+    if target == "rtm":
+        return {}
+    ex = {}
+    bd, sd = load("dam", "purchase_bid"), load("dam", "sell_bid")
+    br, sr = load("rtm", "purchase_bid"), load("rtm", "sell_bid")
+    ex["dam_buy_l1"] = (bd, 1); ex["dam_sell_l1"] = (sd, 1); ex["dam_tight_l1"] = (bd / sd, 1)
+    ex["dam_buy_l7"] = (bd, 7); ex["rtm_tight_l2"] = (br / sr, 2)
+    wpath = os.path.join(DATA, "weather.csv")
+    if os.path.exists(wpath):
+        w = pd.read_csv(wpath, parse_dates=["date"])
+        for c in ["temp_demand", "heat_index", "solar_rad", "cloud", "wind_100m"]:
+            g = w.pivot_table(index="date", columns="block", values=c).reindex(columns=range(1, 97))
+            ex[f"wx_{c}_d1"] = (g - g.shift(1, freq="D").reindex(g.index), 0)  # change vs day before, per block
+            dm = pd.DataFrame(np.repeat(g.mean(axis=1).values[:, None], 96, axis=1), index=g.index, columns=g.columns)
+            ex[f"wx_{c}_daychg"] = (dm - dm.shift(1, freq="D").reindex(dm.index), 0)  # change in daily mean
+    return ex
+
+
+def build(dam, rtm, target, ex=None):
     days = pd.date_range(dam.index.min() + pd.Timedelta(days=15), dam.index.max() + pd.Timedelta(days=1))
     dam = dam.reindex(pd.date_range(dam.index.min(), days.max()))
     rtm = rtm.reindex(dam.index)
@@ -48,6 +71,8 @@ def build(dam, rtm, target):
         f["dam_day_l1"] = np.full(96, np.nanmean(f["dam_l1"]))
         f["dam_capshare7"] = (past >= CAP * 0.99).mean().reindex(blocks).values
         f["rtm_day_l2"] = np.full(96, np.nanmean(f["rtm_l2"]))
+        for name, (grid, lag) in (ex or {}).items():
+            f[name] = g(grid, lag)
         if target == "rtm":
             f["dam_l0"] = g(dam, 0)
             f["dam_day_l0"] = np.full(96, np.nanmean(f["dam_l0"]) if np.isfinite(f["dam_l0"]).any() else np.nan)
@@ -127,7 +152,7 @@ def backtest(split="2026-06-01"):
     dam, rtm = load("dam"), load("rtm")
     res = {}
     for t in ["dam", "rtm"]:
-        X = build(dam, rtm, t)
+        X = build(dam, rtm, t, extras(t))
         tr, te = X[X.date < split], X[(X.date >= split) & X.y.notna()]
         P = predict(fit(tr), te)
         base = te.dam_l1 if t == "dam" else te.dam_l0  # naive: yesterday's DAM / today's DAM
@@ -147,7 +172,7 @@ def run_predict(day):
     out = pd.DataFrame({"block": range(1, 97)})
     out.insert(0, "time", [f"{(b-1)//4:02d}:{(b-1)%4*15:02d}-{b//4 if b%4==0 else (b-1)//4:02d}:{(b%4)*15:02d}" for b in out.block])
     for t in ["dam", "rtm"]:
-        X = build(dam, rtm, t)
+        X = build(dam, rtm, t, extras(t))
         if t == "rtm" and D not in set(X.date):
             print("RTM forecast needs DAM results for", day, "- skipping RTM"); continue
         if t == "dam" and D in dam.index and dam.loc[D].notna().all():

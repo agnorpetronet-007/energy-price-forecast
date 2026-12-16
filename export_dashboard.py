@@ -13,7 +13,15 @@ NAMES = {"block": "15-min block (1-96)", "hour": "Hour of day", "dow": "Day of w
          "rtm_l7": "RTM price, 7 days before", "dam_mean7_blk": "DAM 7-day average for the block",
          "dam_max7_blk": "DAM 7-day max for the block", "dam_day_l1": "DAM daily average, 1 day before",
          "dam_day_l0": "DAM daily average, same day", "dam_capshare7": "Share of last 7 days at price cap",
-         "rtm_day_l2": "RTM daily average, 2 days before", "rtm_minus_dam_l2": "RTM minus DAM gap, 2 days before"}
+         "rtm_day_l2": "RTM daily average, 2 days before", "rtm_minus_dam_l2": "RTM minus DAM gap, 2 days before",
+         "dam_buy_l1": "DAM buy bids, 1 day before", "dam_sell_l1": "DAM sell bids, 1 day before",
+         "dam_tight_l1": "DAM buy/sell ratio, 1 day before", "dam_buy_l7": "DAM buy bids, 7 days before",
+         "rtm_tight_l2": "RTM buy/sell ratio, 2 days before",
+         "wx_temp_demand_d1": "Temperature change vs yesterday", "wx_heat_index_d1": "Cooling-demand change vs yesterday",
+         "wx_solar_rad_d1": "Solar radiation change vs yesterday", "wx_cloud_d1": "Cloud cover change vs yesterday",
+         "wx_wind_100m_d1": "Wind speed change vs yesterday", "wx_temp_demand_daychg": "Daily temperature change",
+         "wx_heat_index_daychg": "Daily cooling-demand change", "wx_solar_rad_daychg": "Daily solar change",
+         "wx_cloud_daychg": "Daily cloud change", "wx_wind_100m_daychg": "Daily wind change"}
 
 def clean(v):
     if isinstance(v, (np.floating, float)): return None if not np.isfinite(v) else float(v)

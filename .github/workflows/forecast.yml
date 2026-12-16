@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: forecast
@@ -20,7 +22,7 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       TZ: Asia/Kolkata
     steps:
@@ -32,16 +34,19 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Download latest IEX prices
         run: python fetch_iex.py
+      - name: Download weather forecasts
+        run: python fetch_weather.py || echo "::warning::Weather download failed, forecasting with the weather data already saved"
       - name: Forecast
         run: |
           DAY="${{ github.event.inputs.date }}"
           if [ -z "$DAY" ]; then DAY=$(date -d tomorrow +%F); fi
           echo "DAY=$DAY" >> "$GITHUB_ENV"
           python forecast.py predict "$DAY"
-      - name: Build report
+      - name: Build report, dashboard data and website
         run: |
           python make_report.py "$DAY"
           python export_dashboard.py "$DAY"
+          python make_site.py
       - name: Save results
         run: |
           git config user.name "forecast-bot"
@@ -49,3 +54,17 @@ jobs:
           git add data forecasts report dashboard
           git diff --cached --quiet || git commit -m "Forecast for $DAY ($(date +'%d %b %H:%M IST'))"
           git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  website:
+    needs: forecast
+    runs-on: ubuntu-latest
+    continue-on-error: true   # stays green for the forecast if GitHub Pages is not switched on yet
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

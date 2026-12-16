@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+forecasts/backtest_*.csv
+site/
