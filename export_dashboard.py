@@ -36,6 +36,15 @@ def dump(name, df, src):
 
 f = pd.read_csv(os.path.join(FC, f"forecast_{day}.csv"))
 f.insert(0, "day", day)
+# RTM vs DAM behaviour per block over the last 30 days, for the bidding tool (used when no RTM forecast yet)
+_d = pd.read_csv(os.path.join(DATA, "iex_dam.csv"), parse_dates=["date"])[["date", "block", "mcp"]]
+_r = pd.read_csv(os.path.join(DATA, "iex_rtm.csv"), parse_dates=["date"])[["date", "block", "mcp"]]
+_s = _d.merge(_r, on=["date", "block"], suffixes=("_dam", "_rtm"))
+_s = _s[_s.date >= _s.date.max() - pd.Timedelta(days=29)]
+_s["gap"] = _s.mcp_rtm - _s.mcp_dam
+_g = _s.groupby("block").agg(rtm_gap_med=("gap", "median"), rtm_gap_p10=("gap", lambda x: x.quantile(.1)),
+                             rtm_gap_p90=("gap", lambda x: x.quantile(.9)), rtm_above_pct=("gap", lambda x: 100 * (x > 0).mean()))
+f = f.merge(_g.round(0).reset_index(), on="block", how="left")
 dump("latest", f, f"forecasts/forecast_{day}.csv")
 
 def summ(m):
