@@ -156,8 +156,14 @@ def run_predict(day):
         te = X[X.date == D]
         if te.empty:
             print("Not enough data to forecast", t, day); continue
-        P = predict(fit(tr), te)
+        fitted = fit(tr)
+        P = predict(fitted, te)
         for k in QS: out[f"{t}_{k}"] = P[k].round(0).values
+        m = fitted["models"]["likely"]
+        imp = pd.DataFrame({"feature": feats(te), "gain": m.booster_.feature_importance("gain")})
+        imp["share_pct"] = (100 * imp.gain / imp.gain.sum()).round(1)
+        imp.sort_values("share_pct", ascending=False)[["feature", "share_pct"]].to_csv(
+            os.path.join(OUT, f"importance_{t}.csv"), index=False)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"forecast_{day}.csv")
     out.to_csv(path, index=False)

@@ -39,11 +39,13 @@ jobs:
           echo "DAY=$DAY" >> "$GITHUB_ENV"
           python forecast.py predict "$DAY"
       - name: Build report
-        run: python make_report.py "$DAY"
+        run: |
+          python make_report.py "$DAY"
+          python export_dashboard.py "$DAY"
       - name: Save results
         run: |
           git config user.name "forecast-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data forecasts report
+          git add data forecasts report dashboard
           git diff --cached --quiet || git commit -m "Forecast for $DAY ($(date +'%d %b %H:%M IST'))"
           git push
