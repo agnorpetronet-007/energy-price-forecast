@@ -36,8 +36,8 @@ def build(dam, rtm, target):
         g = lambda df, k: df.loc[D - pd.Timedelta(days=k)].values if (D - pd.Timedelta(days=k)) in df.index else np.full(96, np.nan)
         f = {
             "block": blocks, "hour": (blocks - 1) // 4,
-            "dow": np.full(96, D.dayofweek), "month": np.full(96, D.month),
-            "doy": np.full(96, D.dayofyear),
+            "dow": np.full(96, D.day_of_week), "month": np.full(96, D.month),
+            "doy": np.full(96, D.day_of_year),
             "holiday": np.full(96, int(D.strftime("%m-%d") in HOLIDAYS)),
             "dam_l1": g(dam, 1), "dam_l2": g(dam, 2), "dam_l7": g(dam, 7),
             "rtm_l2": g(rtm, 2), "rtm_l7": g(rtm, 7),
