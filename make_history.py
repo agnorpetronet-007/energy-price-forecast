@@ -5,6 +5,7 @@ Rows from forecasts/forecast_<date>.csv are live forecasts saved by the daily ru
 """
 import os, glob, json
 import numpy as np, pandas as pd
+import confidence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = lambda *a: os.path.join(HERE, *a)
@@ -34,8 +35,10 @@ def build():
 
 def daily(h):
     rows = []
+    dd = confidence.dam_daily(pd.read_csv(P("data", "iex_dam.csv")))
     for (d, src), g in h.groupby(["date", "source"]):
-        r = {"date": d.strftime("%Y-%m-%d"), "source": src}
+        c = confidence.assess(g, d, dd)
+        r = {"date": d.strftime("%Y-%m-%d"), "source": src, "confidence": c["confidence"]}
         for m in ("dam", "rtm"):
             ok = g[g[f"{m}_likely"].notna() & g[f"iex_{m}"].notna()]
             r[f"{m}_forecast"] = round(g[f"{m}_likely"].mean()) if g[f"{m}_likely"].notna().any() else None

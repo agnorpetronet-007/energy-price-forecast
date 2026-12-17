@@ -16,6 +16,8 @@ h1{font-weight:500;margin:0 0 4px} h2{font-size:18px;font-weight:600;margin:0 0 
 th,td{padding:6px 8px;border-bottom:1px solid #eef0f3;text-align:right;white-space:nowrap} th:first-child,td:first-child{text-align:left}
 th{position:sticky;top:0;background:#fff;color:#667085;font-weight:500} .cap{color:#c0362c;font-weight:600} tr.dim td{opacity:.45}
 .good{color:#1a7f37} .bad{color:#c0362c}
+.tile.conf-Low{border-color:#c0362c;background:#fdf1f0} .tile.conf-High{border-color:#1a7f37;background:#eff8f1} td.conf-Low{color:#c0362c} td.conf-High{color:#1a7f37}
+#conf-note{margin:10px 0 0;font-size:14px}
 a.btn,button.btn{display:inline-block;background:#2f6fd0;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;border:0;font:inherit;cursor:pointer}
 button.ghost{background:#fff;color:#2f6fd0;border:1px solid #2f6fd0;padding:4px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
 .chart{position:relative;height:340px}
@@ -28,6 +30,7 @@ button.ghost{background:#fff;color:#2f6fd0;border:1px solid #2f6fd0;padding:4px 
 <div class="sub" id="updated"></div>
 <p><a class="btn" href="iex_forecast_latest.xlsx">Download Excel</a></p>
 <div class="tiles" id="tiles"></div>
+<p id="conf-note"></p>
 <div class="tabs" id="tabs">
  <button data-t="t-plan" class="on">Bidding planner</button><button data-t="t-fc">Tomorrow</button><button data-t="t-intra">Today live (RTM)</button>
  <button data-t="t-day">Any day: forecast vs actual</button><button data-t="t-week">Week ahead</button><button data-t="t-acc">Accuracy</button><button data-t="t-pnl">P&amp;L check</button>
@@ -58,7 +61,7 @@ button.ghost{background:#fff;color:#2f6fd0;border:1px solid #2f6fd0;padding:4px 
 <button class="ghost" data-reset="c-week">Reset zoom</button><div class="chart"><canvas id="c-week"></canvas></div>
 <div class="scroll" style="margin-top:12px"><table id="week-table"></table></div></section>
 
-<section id="t-acc" class="card" hidden><h2>Live accuracy: model vs simple rule</h2><div class="sub">Simple rule: DAM uses the previous day's DAM price for the block; RTM uses that day's DAM price. Average error per 15-minute block, Rs/MWh.</div>
+<section id="t-acc" class="card" hidden><h2>Live accuracy: model vs simple rule</h2><div class="sub">Simple rule: DAM uses the previous day's DAM price for the block; RTM uses that day's DAM price. Average error per 15-minute block, Rs/MWh. Confidence: High, Normal or Low, from the width of the forecast range and how much prices moved on the last cleared day. In back-tests the DAM error averaged about Rs 340 on High days, 520 on Normal and 750 on Low (the simple rule did worse still on Low days, about Rs 1,150).</div>
 <div class="scroll"><table id="score-table"></table></div>
 <h2 style="margin-top:16px">History by day</h2><div class="scroll"><table id="hist-table"></table></div>
 <h2 style="margin-top:16px">Last 60 days: daily average price</h2><button class="ghost" data-reset="c-recent">Reset zoom</button><div class="chart"><canvas id="c-recent"></canvas></div></section>

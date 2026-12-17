@@ -1,6 +1,7 @@
 """Export JSON files ({rows, meta}) for the Claude dashboard from the latest forecast run."""
 import os, sys, json, glob
 import numpy as np, pandas as pd
+import confidence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FC, REP, DATA, DST = (os.path.join(HERE, d) for d in ("forecasts", "report", "data", "dashboard"))
@@ -55,7 +56,8 @@ def summ(m):
              cap_blocks=int((s >= 9990).sum()))
     r["dam_cleared_avg"] = round(f.dam_actual.mean()) if "dam_actual" in f and f.dam_actual.notna().all() else None
     return r
-dump("summary", pd.DataFrame([summ(m) for m in ("dam", "rtm") if f"{m}_likely" in f]), f"forecasts/forecast_{day}.csv")
+CONF = confidence.assess(f, day, confidence.dam_daily(_d))
+dump("summary", pd.DataFrame([{**summ(m), **CONF} for m in ("dam", "rtm") if f"{m}_likely" in f]), f"forecasts/forecast_{day}.csv")
 
 tp = os.path.join(REP, "track_record.csv")
 t = pd.read_csv(tp) if os.path.exists(tp) else pd.DataFrame(columns=["date", "market", "mae", "inside", "actual_avg", "forecast_avg"])
