@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IEX price forecast</title>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/hammer.min.js"></script>
+<script src="vendor/chartjs-plugin-zoom.min.js"></script>
+<script src="bidding.js"></script>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f6f7f9;color:#1d2330}
+.wrap{max-width:1150px;margin:0 auto;padding:20px}
+h1{font-weight:500;margin:0 0 4px} h2{font-size:18px;font-weight:600;margin:0 0 6px}
+.sub{color:#667085;font-size:13px} .card{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:16px;margin-top:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.tile{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:14px} .lbl{color:#667085;font-size:13px}
+.big{font-size:30px;font-variant-numeric:tabular-nums;margin:4px 0}
+.scroll{max-height:460px;overflow:auto} table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid #eef0f3;text-align:right;white-space:nowrap} th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:#fff;color:#667085;font-weight:500} .cap{color:#c0362c;font-weight:600} tr.dim td{opacity:.45}
+.good{color:#1a7f37} .bad{color:#c0362c}
+a.btn,button.btn{display:inline-block;background:#2f6fd0;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;border:0;font:inherit;cursor:pointer}
+button.ghost{background:#fff;color:#2f6fd0;border:1px solid #2f6fd0;padding:4px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+.chart{position:relative;height:340px}
+.form{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;font-size:13px;color:#667085;align-items:flex-end} .form label{display:flex;flex-direction:column;gap:4px}
+.form input,.form select{font:inherit;color:#1d2330;padding:6px 8px;border:1px solid #d0d5dd;border-radius:8px;background:#fff} .form input[type=number]{width:110px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px} .tabs button{border:1px solid #d0d5dd;background:#fff;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+.tabs button.on{background:#1d2330;color:#fff;border-color:#1d2330}
+</style></head><body><div class="wrap">
+<h1 id="title">IEX price forecast</h1>
+<div class="sub" id="updated"></div>
+<p><a class="btn" href="iex_forecast_latest.xlsx">Download Excel</a></p>
+<div class="tiles" id="tiles"></div>
+<div class="tabs" id="tabs">
+ <button data-t="t-plan" class="on">Bidding planner</button><button data-t="t-fc">Tomorrow</button><button data-t="t-intra">Today live (RTM)</button>
+ <button data-t="t-day">Any day: forecast vs actual</button><button data-t="t-week">Week ahead</button><button data-t="t-acc">Accuracy</button><button data-t="t-pnl">P&amp;L check</button>
+</div>
+
+<section id="t-plan" class="card"><h2>Bidding planner</h2><div class="sub">Enter your quantum and the hours you can trade. It picks the best blocks, the better market (DAM or RTM) and a bid price from the forecast range.</div>
+<div class="form"><label>Side<select id="bp-side"><option value="sell">Sell</option><option value="buy">Buy</option></select></label>
+<label>Quantum (MW)<input id="bp-mw" type="number" min="0" step="0.1" value="10"></label>
+<label>From<select id="bp-from"></select></label><label>To<select id="bp-to"></select></label>
+<label>Hours to trade<input id="bp-hours" type="number" min="0.25" step="0.25" placeholder="all"></label>
+<label>Risk<select id="bp-risk"><option value="safe">Safe: high chance to clear</option><option value="balanced" selected>Balanced</option><option value="bold">Bold: best price, may not clear</option></select></label></div>
+<p id="bp-sum"></p><div class="scroll"><table><thead><tr><th>Time</th><th>Market</th><th>Bid price</th><th>Expected</th><th>Likely range</th><th>Other market</th><th>MWh</th><th>Expected value (Rs)</th></tr></thead><tbody id="bp-body"></tbody></table></div>
+<div class="sub">Sell bids are floor prices and buy bids are ceiling prices. Once the DAM has cleared, only RTM is offered. Before the RTM forecast is out, RTM is estimated from the last 30 days of RTM-vs-DAM gaps. Suggestions, not guarantees.</div></section>
+
+<section id="t-fc" class="card" hidden><h2>Tomorrow by 15-minute block</h2><div class="sub">Scroll or pinch to zoom, drag to pan. Red values in the table are at or near the Rs 10,000 cap.</div>
+<button class="ghost" data-reset="c-fc">Reset zoom</button><div class="chart"><canvas id="c-fc"></canvas></div>
+<div class="scroll" style="margin-top:12px"><table id="fc-table"></table></div></section>
+
+<section id="t-intra" class="card" hidden><h2>Today live: RTM re-forecast</h2><div class="sub" id="intra-sub">Updated every 2 hours from the latest cleared RTM blocks.</div>
+<button class="ghost" data-reset="c-intra">Reset zoom</button><div class="chart"><canvas id="c-intra"></canvas></div></section>
+
+<section id="t-day" class="card" hidden><h2>Any day: our forecast vs IEX</h2>
+<div class="form"><label>Day<select id="day-pick"></select></label><label>Market<select id="day-mkt"><option value="dam">DAM</option><option value="rtm">RTM</option></select></label><span class="sub" id="day-sum"></span></div>
+<button class="ghost" data-reset="c-day">Reset zoom</button><div class="chart"><canvas id="c-day"></canvas></div>
+<div class="sub">"live" days are real saved forecasts. "back-test" days come from a model trained before 1 June 2026 that never saw them. <a href="history_15min.csv">Download all blocks (CSV)</a>.</div></section>
+
+<section id="t-week" class="card" hidden><h2>Week-ahead DAM outlook (rough)</h2><div class="sub">For planning, not bidding. Built from the same weekday and the last 7 days. Average error is about Rs 1,100 to 1,400 per block, roughly twice the next-day model, and actual prices fall inside the range about 70% of the time.</div>
+<button class="ghost" data-reset="c-week">Reset zoom</button><div class="chart"><canvas id="c-week"></canvas></div>
+<div class="scroll" style="margin-top:12px"><table id="week-table"></table></div></section>
+
+<section id="t-acc" class="card" hidden><h2>Live accuracy: model vs simple rule</h2><div class="sub">Simple rule: DAM uses the previous day's DAM price for the block; RTM uses that day's DAM price. Average error per 15-minute block, Rs/MWh.</div>
+<div class="scroll"><table id="score-table"></table></div>
+<h2 style="margin-top:16px">History by day</h2><div class="scroll"><table id="hist-table"></table></div>
+<h2 style="margin-top:16px">Last 60 days: daily average price</h2><button class="ghost" data-reset="c-recent">Reset zoom</button><div class="chart"><canvas id="c-recent"></canvas></div></section>
+
+<section id="t-pnl" class="card" hidden><h2>P&amp;L check from your bids</h2>
+<div class="sub">Choose a CSV of your bids. It is read in your browser only and is not uploaded anywhere. Columns: <code>date, time, market, side, mw, price</code> (for example <code>2026-12-17, 18:00, DAM, sell, 10, 9000</code>; time is the block start; market DAM or RTM; side buy or sell). <a href="#" id="pnl-sample">Download a sample file</a>.</div>
+<div class="form"><label>Bids file<input type="file" id="pnl-file" accept=".csv,text/csv"></label><label>Planner risk<select id="pnl-risk"><option value="safe">Safe</option><option value="balanced" selected>Balanced</option><option value="bold">Bold</option></select></label></div>
+<p id="pnl-sum"></p><div class="scroll"><table id="pnl-table"></table></div>
+<div class="sub">A bid clears when a sell price is at or below the IEX price, or a buy price at or above it. Value = MWh × IEX price. "Planner bid" is the price the forecast range would have suggested for the same block and side.</div></section>
+
+<p class="sub">Model: LightGBM quantile regression on IEX prices since 2023, exchange bid volumes and Open-Meteo weather forecasts. Forecasts are estimates, not advice.</p>
+</div><script src="site.js"></script></body></html>

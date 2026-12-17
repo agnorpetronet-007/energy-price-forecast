@@ -1,0 +1,58 @@
+name: Intraday RTM update
+
+on:
+  schedule:
+    - cron: "15 2-16/2 * * *"   # every 2 hours, 07:45 to 21:45 IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: forecast
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Download latest IEX prices
+        run: python fetch_iex.py
+      - name: Update today's RTM forecast and website
+        run: |
+          python intraday.py
+          python make_history.py
+          python make_site.py
+      - name: Save results
+        run: |
+          git config user.name "forecast-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data forecasts report dashboard
+          git diff --cached --quiet || git commit -m "Intraday RTM update ($(date +'%d %b %H:%M IST'))"
+          git pull --rebase -q || true
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  website:
+    needs: forecast
+    runs-on: ubuntu-latest
+    continue-on-error: true   # stays green for the forecast if GitHub Pages is not switched on yet
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
