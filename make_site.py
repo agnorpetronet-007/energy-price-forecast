@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC, OUT = os.path.join(HERE, "dashboard"), os.path.join(HERE, "site")
 os.makedirs(OUT, exist_ok=True)
 rows = lambda n: json.load(open(os.path.join(SRC, f"{n}.json")))["rows"]
-latest, summary, track, recent, imp = (rows(n) for n in ("latest", "summary", "track", "recent", "importance"))
+latest, summary, track, recent, imp, hist = (rows(n) for n in ("latest", "summary", "track", "recent", "importance", "history"))
 day = latest[0]["day"]
 f = pd.DataFrame(latest)
 
@@ -16,7 +16,8 @@ with pd.ExcelWriter(xl, engine="openpyxl") as w:
     cols = [c for c in ["time", "block", "dam_low", "dam_likely", "dam_high", "dam_actual", "rtm_low", "rtm_likely", "rtm_high"] if c in f]
     f[cols].to_excel(w, sheet_name="Forecast 15-min", index=False)
     pd.DataFrame(summary).to_excel(w, sheet_name="Summary", index=False)
-    pd.DataFrame(track).to_excel(w, sheet_name="Track record", index=False)
+    pd.DataFrame(hist).to_excel(w, sheet_name="History daily", index=False)
+    pd.read_csv(os.path.join(OUT, "history_15min.csv")).to_excel(w, sheet_name="History 15-min", index=False)
     for ws in w.book.worksheets:
         for col in ws.columns:
             ws.column_dimensions[col[0].column_letter].width = max(10, min(18, max(len(str(c.value or "")) for c in col) + 2))
@@ -62,6 +63,9 @@ if len(tr):
                        {"date": "Date", "market": "Market", "forecast_avg": "Forecast avg", "actual_avg": "Actual avg",
                         "mae": "Avg error / block", "inside_pct": "% inside range"})
 
+HN = {"date": "Date", "source": "Type", "dam_forecast": "DAM forecast", "iex_dam": "IEX DAM", "dam_mae": "DAM avg block error",
+      "rtm_forecast": "RTM forecast", "iex_rtm": "IEX RTM", "rtm_mae": "RTM avg block error"}
+hist_html = table(pd.DataFrame(hist), list(HN), HN)
 data = json.dumps({"latest": latest, "recent": recent})
 updated = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%d %b %Y, %H:%M IST")
 page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -100,6 +104,9 @@ tr.dim td{{opacity:.45}}
 <div class="card"><h2>Forecast by 15-minute block</h2><div class="chart"><canvas id="c1"></canvas></div></div>
 <div class="card"><h2>All 96 blocks</h2><div class="sub">Red values are at or near the Rs 10,000/MWh cap.</div><div class="scroll">{table(f, bcols, NM)}</div></div>
 <div class="card"><h2>Live track record</h2><div class="scroll">{track_html}</div></div>
+<div class="card"><h2>History: our forecast vs IEX (daily average, Rs/MWh)</h2>
+<div class="sub">"live" rows are forecasts saved by the daily runs; "back-test" rows come from a model trained before 1 June 2026 that never saw those days. Every 15-minute block is in the <a href="history_15min.csv">history CSV</a> and the Excel download.</div>
+<div class="scroll">{hist_html}</div></div>
 <div class="card"><h2>Last 60 days: daily average price</h2><div class="chart"><canvas id="c2"></canvas></div></div>
 <p class="sub">Model: LightGBM quantile regression on IEX prices since 2023, exchange bid volumes and weather forecasts. Source data: IEX, Open-Meteo.</p>
 </div><script>

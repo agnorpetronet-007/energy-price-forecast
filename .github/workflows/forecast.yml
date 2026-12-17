@@ -46,6 +46,7 @@ jobs:
         run: |
           python make_report.py "$DAY"
           python export_dashboard.py "$DAY"
+          python make_history.py
           python make_site.py
       - name: Save results
         run: |
