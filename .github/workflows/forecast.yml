@@ -56,7 +56,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data forecasts report dashboard
           git diff --cached --quiet || git commit -m "Forecast for $DAY ($(date +'%d %b %H:%M IST'))"
-          git pull --rebase -q || true
+          git pull --rebase -X theirs -q
           git push
       - uses: actions/upload-pages-artifact@v3
         with:
