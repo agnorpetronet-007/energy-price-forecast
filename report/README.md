@@ -1,6 +1,6 @@
 # IEX price forecast for Fri 18 Dec 2026
 
-_Updated 17 Dec 2026 14:18 IST. Prices in Rs/MWh. Ranges: about 8 in 10 days fall between low and high._
+_Updated 17 Dec 2026 14:34 IST. Prices in Rs/MWh. Ranges: about 8 in 10 days fall between low and high._
 
 DAM likely avg **6,345**
 
