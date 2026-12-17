@@ -53,6 +53,9 @@ Promise.all(['latest', 'summary', 'history', 'scorecard', 'recent', 'weekahead',
       (cf.confidence === 'Low' ? ' Low-confidence day: consider Safe bids or a smaller quantum.' : '');
     p.rows.forEach(r => { const tr = b.insertRow(); if (!r.pick) tr.className = 'dim';
       [r.time, r.pick ? r.market : 'skip', r.pick ? F(r.price) : '', F(r.expected), F(r.low) + '–' + F(r.high), r.other, r.pick ? r.mwh.toFixed(2) : '', r.pick ? F(r.value) : ''].forEach(v => tr.insertCell().textContent = v); }); };
+  // money back-test (Jun-Dec 2026, unfilled DAM volume covered in RTM): sellers earn most with Safe bids, buyers save most with Bold bids
+  const sideRisk = () => { $('bp-risk').value = $('bp-side').value === 'sell' ? 'safe' : 'bold'; };
+  $('bp-side').addEventListener('input', sideRisk); sideRisk();
   ['bp-side', 'bp-mw', 'bp-from', 'bp-to', 'bp-hours', 'bp-risk'].forEach(id => $(id).addEventListener('input', plan)); plan();
   // tomorrow
   const lab = L.map(r => r.time.slice(0, 5)), ds = [];
