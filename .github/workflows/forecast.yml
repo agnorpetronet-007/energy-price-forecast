@@ -2,8 +2,8 @@ name: Daily IEX forecast
 
 on:
   schedule:
-    - cron: "30 3 * * *"   # 09:00 IST - DAM forecast for tomorrow, before DAM bidding closes
-    - cron: "0 8 * * *"    # 13:30 IST - after DAM results: adds RTM forecast for tomorrow
+    - cron: "23 3 * * *"   # 08:53 IST - DAM forecast for tomorrow, before DAM bidding closes
+    - cron: "53 7 * * *"   # 13:23 IST - after DAM results: adds RTM forecast for tomorrow
   workflow_dispatch:
     inputs:
       date:
